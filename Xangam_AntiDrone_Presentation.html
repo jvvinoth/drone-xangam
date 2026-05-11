@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Xangam — Anti-Drone</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚁</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@300;400;500&family=Noto+Sans+Devanagari:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --ink:#07090f; --surface:#0f1825; --card:#131e2e; --border:#1a2840;
+  --cyan:#00e5ff; --cyan2:#40c4ff; --amber:#ffb300;
+  --red:#ff3d3d; --green:#00e676; --orange:#ff9800; --purple:#7c4dff;
+  --text:#b8cce4; --muted:#4a6280; --white:#fff;
+  --tab-h:52px; --top-h:56px;
+}
+html{height:100%;}
+body{min-height:100%;background:var(--ink);font-family:'Barlow',sans-serif;color:var(--text);overflow-x:hidden;}
+body.lang-hi{font-family:'Noto Sans Devanagari','Barlow',sans-serif;}
+
+/* ─── GRID BG ─── */
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,229,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.022) 1px,transparent 1px);
+  background-size:56px 56px;}
+body::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,229,255,.04) 0%,transparent 70%);}
+
+/* ─── TOPBAR ─── */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--top-h);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;border-bottom:1px solid var(--border);
+  background:rgba(7,9,15,.95);backdrop-filter:blur(14px);}
+.tb-left{display:flex;align-items:center;gap:12px;}
+.lm{width:30px;height:30px;border:1.5px solid var(--cyan);display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;}
+.lm::before{content:'';position:absolute;width:12px;height:12px;border:1px solid var(--cyan);transform:rotate(45deg);opacity:.35;}
+.lm-core{width:6px;height:6px;background:var(--cyan);clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);}
+.brand{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:3px;color:var(--white);text-transform:uppercase;line-height:1;}
+.brand-sub{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1.5px;}
+.tb-right{display:flex;align-items:center;gap:10px;}
+.conf{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--red);letter-spacing:2px;border:1px solid rgba(255,61,61,.35);padding:3px 7px;}
+.lang-toggle{display:flex;border:1px solid var(--border);overflow:hidden;}
+.lb{font-family:'Share Tech Mono',monospace;font-size:9px;padding:4px 9px;background:transparent;border:none;color:var(--muted);cursor:pointer;transition:all .2s;letter-spacing:1px;}
+.lb.active{background:var(--cyan);color:var(--ink);font-weight:700;}
+
+/* ─── TAB BAR ─── */
+.tabbar{position:fixed;top:var(--top-h);left:0;right:0;z-index:99;height:var(--tab-h);
+  display:flex;border-bottom:1px solid var(--border);
+  background:rgba(7,9,15,.92);backdrop-filter:blur(12px);}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;border:none;background:transparent;
+  border-bottom:2px solid transparent;transition:all .25s;padding:0 4px;position:relative;}
+.tab.active{border-bottom-color:var(--cyan);}
+.tab.active .tab-num{color:var(--cyan);}
+.tab.active .tab-label{color:var(--white);}
+.tab-num{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;transition:color .25s;}
+.tab-label{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;transition:color .25s;text-align:center;line-height:1.1;}
+/* active tab glow dot */
+.tab.active::after{content:'';position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+
+/* ─── PAGE CONTENT ─── */
+.page-wrap{padding-top:calc(var(--top-h) + var(--tab-h));min-height:100vh;}
+.section{display:none;padding:24px 16px 40px;animation:fadeUp .35s ease both;}
+.section.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── COVER SECTION ─── */
+.cover-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px;padding:20px 0;}
+.cover-reticle{position:relative;width:160px;height:160px;margin:0 auto;}
+.cr-o{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--cyan);opacity:.2;animation:spin 20s linear infinite;}
+.cr-i{position:absolute;inset:28px;border-radius:50%;border:1px dashed var(--cyan);opacity:.15;animation:spin 12s linear infinite reverse;}
+.cr-m{position:absolute;inset:58px;border-radius:50%;border:2px solid var(--cyan);opacity:.25;}
+.cr-h{position:absolute;top:50%;left:8%;right:8%;height:1px;background:var(--cyan);transform:translateY(-50%);opacity:.2;}
+.cr-v{position:absolute;left:50%;top:8%;bottom:8%;width:1px;background:var(--cyan);transform:translateX(-50%);opacity:.2;}
+.cr-icon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.cr-icon svg{width:52px;height:52px;filter:drop-shadow(0 0 10px var(--cyan)) drop-shadow(0 0 24px var(--cyan));animation:icon-float 3s ease-in-out infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes icon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+.cover-badge{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--cyan);letter-spacing:4px;border:1px solid var(--border);padding:6px 16px;}
+.cover-title{font-family:'Barlow Condensed',sans-serif;font-size:clamp(32px,8vw,56px);font-weight:800;color:var(--white);text-transform:uppercase;letter-spacing:1px;line-height:1;}
+.cover-title span{color:var(--cyan);}
+.cover-divider{width:80px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);}
+.cover-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:340px;}
+.cover-partners{display:flex;gap:28px;align-items:center;margin-top:6px;}
+.pt{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1.5px;}
+.pn{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;color:var(--white);letter-spacing:1px;}
+.ps{width:1px;height:30px;background:var(--border);}
+.cover-start-btn{margin-top:8px;padding:12px 32px;border:1.5px solid var(--cyan);background:rgba(0,229,255,.08);
+  font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--cyan);letter-spacing:3px;cursor:pointer;
+  text-transform:uppercase;transition:all .2s;width:100%;max-width:260px;}
+.cover-start-btn:hover,.cover-start-btn:active{background:rgba(0,229,255,.18);}
+
+/* ─── SECTION HEADER ─── */
+.sec-header{margin-bottom:20px;}
+.sec-phase{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--cyan);letter-spacing:4px;display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.sec-phase::before{content:'';display:inline-block;width:14px;height:1px;background:var(--cyan);}
+.sec-title{font-family:'Barlow Condensed',sans-serif;font-size:clamp(24px,6vw,38px);font-weight:800;color:var(--white);text-transform:uppercase;letter-spacing:.5px;line-height:1.05;margin-bottom:4px;}
+.sec-sub{font-size:12px;color:var(--muted);line-height:1.5;}
+
+/* ─── STEP STRIP ─── */
+.step-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none;}
+.step-strip::-webkit-scrollbar{display:none;}
+.step-chip{flex-shrink:0;width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:10px 6px;border:1px solid var(--border);background:var(--card);cursor:pointer;
+  transition:all .22s;position:relative;overflow:hidden;}
+.step-chip.active{border-color:var(--c);background:rgba(0,0,0,.3);}
+.step-chip.active::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--c);}
+.step-chip.done{border-color:rgba(0,229,255,.2);}
+.step-chip.done .chip-num{color:var(--green);}
+.chip-icon{width:40px;height:40px;position:relative;display:flex;align-items:center;justify-content:center;}
+.chip-icon .cr{position:absolute;inset:0;border-radius:50%;border:1px solid var(--c);opacity:.2;animation:spin 10s linear infinite;}
+.chip-icon .cg{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,transparent 70%);opacity:.1;animation:gp 2.5s ease-in-out infinite;}
+.chip-icon svg{position:relative;z-index:2;width:22px;height:22px;filter:drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 10px var(--c));}
+.step-chip.active .chip-icon svg{filter:drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 16px var(--c));}
+@keyframes gp{0%,100%{opacity:.08}50%{opacity:.2}}
+.chip-num{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--c);letter-spacing:1px;opacity:.7;}
+.chip-label{font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:700;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.3px;line-height:1.2;}
+.step-chip.active .chip-label{color:var(--white);}
+
+/* done checkmark */
+.step-chip.done .chip-icon::after{content:'✓';position:absolute;top:0;right:0;
+  font-size:8px;color:var(--green);background:var(--card);border-radius:50%;
+  width:12px;height:12px;display:flex;align-items:center;justify-content:center;line-height:12px;text-align:center;}
+
+/* ─── STEP DETAIL CARD ─── */
+.step-detail{background:var(--card);border:1px solid var(--border);padding:20px;position:relative;overflow:hidden;
+  animation:fadeUp .25s ease both;}
+.step-detail::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c,var(--cyan)),transparent);}
+.sd-top{display:flex;align-items:center;gap:16px;margin-bottom:16px;}
+.sd-icon-wrap{width:72px;height:72px;flex-shrink:0;position:relative;display:flex;align-items:center;justify-content:center;}
+.sd-icon-wrap .sr{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--c);opacity:.2;animation:spin 12s linear infinite;}
+.sd-icon-wrap .sr2{position:absolute;inset:8px;border-radius:50%;border:1px dashed var(--c);opacity:.15;animation:spin 8s linear infinite reverse;}
+.sd-icon-wrap .sg{position:absolute;inset:10px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,transparent 70%);opacity:.12;animation:gp 2.5s ease-in-out infinite;}
+.sd-icon-wrap .shx{position:absolute;inset:2px;opacity:.08;clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);background:var(--c);}
+.sd-icon-wrap svg{position:relative;z-index:3;width:36px;height:36px;filter:drop-shadow(0 0 7px var(--c)) drop-shadow(0 0 18px var(--c));animation:icon-float 3.5s ease-in-out infinite;}
+.sd-meta{flex:1;}
+.sd-num{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--c);letter-spacing:2px;margin-bottom:4px;opacity:.7;}
+.sd-title{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:800;color:var(--white);text-transform:uppercase;letter-spacing:.5px;line-height:1.1;margin-bottom:6px;}
+.sd-desc{font-size:13px;color:var(--text);line-height:1.6;}
+.sd-nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);}
+.sd-nav-btn{display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:10px;
+  color:var(--muted);letter-spacing:1px;padding:8px 14px;border:1px solid var(--border);
+  background:transparent;cursor:pointer;transition:all .2s;}
+.sd-nav-btn:hover,.sd-nav-btn:active{border-color:var(--cyan);color:var(--cyan);}
+.sd-nav-btn:disabled{opacity:.25;cursor:default;}
+.sd-nav-btn svg{stroke:currentColor;}
+.sd-progress{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;}
+
+/* ─── SEVERITY ─── */
+.sev-header{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:3px;margin:20px 0 10px;display:flex;align-items:center;gap:8px;}
+.sev-header::before{content:'';flex:1;height:1px;background:var(--border);}
+.sev-header::after{content:'';flex:1;height:1px;background:var(--border);}
+.sev-list{display:flex;flex-direction:column;gap:8px;}
+.sev-card{padding:12px 14px;border:1px solid var(--sc);background:rgba(0,0,0,.3);display:flex;align-items:center;gap:12px;position:relative;}
+.sev-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--sc);}
+.sev-dot{width:10px;height:10px;border-radius:50%;background:var(--sc);box-shadow:0 0 8px var(--sc),0 0 16px var(--sc);flex-shrink:0;animation:sp 2s ease-in-out infinite;}
+@keyframes sp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+.sev-label{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--sc);letter-spacing:2px;text-transform:uppercase;min-width:60px;}
+.sev-desc{font-size:11px;color:var(--muted);}
+
+/* ─── DESKTOP OVERRIDES ─── */
+@media(min-width:769px){
+  body{cursor:none;}
+  .cursor{position:fixed;width:22px;height:22px;border:1.5px solid var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);}
+  .cursor-dot{position:fixed;width:4px;height:4px;background:var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);}
+
+  :root{--top-h:58px;--tab-h:56px;}
+  .page-wrap{padding-top:calc(var(--top-h) + var(--tab-h));}
+  .section{padding:32px 48px 60px;}
+
+  /* desktop: show all steps in grid */
+  .step-strip{flex-wrap:nowrap;gap:0;margin-bottom:20px;}
+  .step-chip{width:auto;flex:1;flex-direction:row;padding:14px 12px;gap:12px;border-right:none;}
+  .step-chip:last-child{border-right:1px solid var(--border);}
+  .chip-icon{width:52px;height:52px;}
+  .chip-icon svg{width:28px;height:28px;}
+  .chip-label{font-size:11px;text-align:left;}
+  .chip-num{font-size:9px;}
+
+  .step-detail{padding:24px;}
+  .sd-icon-wrap{width:90px;height:90px;}
+  .sd-icon-wrap svg{width:46px;height:46px;}
+  .sd-title{font-size:24px;}
+  .sd-desc{font-size:14px;}
+
+  /* desktop cover */
+  .cover-wrap{flex-direction:row;text-align:left;gap:40px;align-items:center;padding:40px 0;}
+  .cover-reticle{width:220px;height:220px;flex-shrink:0;}
+  .cover-divider{margin:0;}
+  .cover-partners{justify-content:flex-start;}
+  .cover-start-btn{width:auto;}
+  .cover-sub{max-width:420px;}
+
+  /* desktop sev row */
+  .sev-list{flex-direction:row;gap:12px;}
+  .sev-card{flex:1;flex-direction:column;align-items:flex-start;gap:8px;}
+
+  /* hide mobile-only brand sub on desktop too */
+  .brand{font-size:16px;}
+  .brand-sub{display:block;}
+}
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-dot" id="cursorDot"></div>
+
+<!-- ── TOPBAR ── -->
+<div class="topbar">
+  <div class="tb-left">
+    <div class="lm"><div class="lm-core"></div></div>
+    <div>
+      <div class="brand">Future Partner</div>
+      <div class="brand-sub">Anti-Drone Intelligence System</div>
+    </div>
+  </div>
+  <div class="tb-right">
+    <div class="lang-toggle">
+      <button class="lb active" onclick="setLang('en')">EN</button>
+      <button class="lb" onclick="setLang('hi')">हि</button>
+    </div>
+    <div class="conf">CONFIDENTIAL</div>
+  </div>
+</div>
+
+<!-- ── TAB BAR ── -->
+<div class="tabbar">
+  <button class="tab active" onclick="showSection(0)">
+    <span class="tab-num">00</span>
+    <span class="tab-label" data-en="Overview" data-hi="अवलोकन">Overview</span>
+  </button>
+  <button class="tab" onclick="showSection(1)">
+    <span class="tab-num">2.1</span>
+    <span class="tab-label" data-en="Detection" data-hi="पहचान">Detection</span>
+  </button>
+  <button class="tab" onclick="showSection(2)">
+    <span class="tab-num">2.2</span>
+    <span class="tab-label" data-en="Trigger" data-hi="ट्रिगर">Trigger</span>
+  </button>
+</div>
+
+<div class="page-wrap">
+
+  <!-- ══════════════ SECTION 0: COVER ══════════════ -->
+  <div class="section active" id="sec0">
+    <div class="cover-wrap">
+      <div class="cover-reticle">
+        <div class="cr-o"></div><div class="cr-i"></div><div class="cr-m"></div>
+        <div class="cr-h"></div><div class="cr-v"></div>
+        <div class="cr-icon">
+          <svg viewBox="0 0 52 52" fill="none">
+            <circle cx="26" cy="26" r="5.5" stroke="#00e5ff" stroke-width="2"/>
+            <line x1="26" y1="20" x2="26" y2="10" stroke="#00e5ff" stroke-width="2"/>
+            <line x1="26" y1="32" x2="26" y2="42" stroke="#00e5ff" stroke-width="2"/>
+            <line x1="20" y1="26" x2="10" y2="26" stroke="#00e5ff" stroke-width="2"/>
+            <line x1="32" y1="26" x2="42" y2="26" stroke="#00e5ff" stroke-width="2"/>
+            <ellipse cx="26" cy="8" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/>
+            <ellipse cx="26" cy="44" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/>
+            <ellipse cx="8" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/>
+            <ellipse cx="44" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/>
+            <circle cx="26" cy="26" r="22" stroke="#00e5ff" stroke-width=".8" stroke-dasharray="3 3" opacity=".3"/>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <div class="cover-badge" data-en="SOFTWARE CAPABILITY BRIEF — PHASE 2" data-hi="सॉफ्टवेयर क्षमता संक्षेप — चरण 2">SOFTWARE CAPABILITY BRIEF — PHASE 2</div>
+        <div style="height:12px;"></div>
+        <div class="cover-title">
+          <span data-en="Anti-Drone" data-hi="ड्रोन-रोधी">Anti-Drone</span><br>
+          <span data-en="Command Software" data-hi="कमांड सॉफ्टवेयर">Command Software</span>
+        </div>
+        <div style="height:12px;"></div>
+        <div class="cover-divider"></div>
+        <div style="height:12px;"></div>
+        <div class="cover-sub" data-en="From detection to operator decision — a human-controlled, field-ready intelligence pipeline" data-hi="पहचान से ऑपरेटर निर्णय तक — मानव-नियंत्रित, क्षेत्र-तैयार खुफिया पाइपलाइन">
+          From detection to operator decision — a human-controlled, field-ready intelligence pipeline
+        </div>
+        <div style="height:16px;"></div>
+        <div class="cover-partners">
+          <div><div class="pt" data-en="Hardware" data-hi="हार्डवेयर">Hardware</div><div class="pn">Future Partner</div></div>
+          <div class="ps"></div>
+          <div><div class="pt" data-en="Software" data-hi="सॉफ्टवेयर">Software</div><div class="pn">Xangam</div></div>
+        </div>
+        <div style="height:20px;"></div>
+        <button class="cover-start-btn" onclick="showSection(1)" data-en="EXPLORE THE SYSTEM →" data-hi="सिस्टम देखें →">EXPLORE THE SYSTEM →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SECTION 1: DETECTION ══════════════ -->
+  <div class="section" id="sec1">
+    <div class="sec-header">
+      <div class="sec-phase">PHASE 2.1</div>
+      <div class="sec-title" data-en="Detection Layer" data-hi="पहचान परत">Detection Layer</div>
+      <div class="sec-sub" data-en="How the system spots a hostile drone — from airspace entry to Digital Reticle lock" data-hi="सिस्टम कैसे शत्रु ड्रोन पहचानता है — हवाई क्षेत्र प्रवेश से Digital Reticle लॉक तक">How the system spots a hostile drone — from airspace entry to Digital Reticle lock</div>
+    </div>
+
+    <!-- Step strip -->
+    <div class="step-strip" id="strip1">
+
+      <div class="step-chip active" style="--c:#00e5ff;" onclick="selectStep(1,0)" id="chip1-0">
+        <div class="chip-icon">
+          <div class="cr" style="border-color:#00e5ff;"></div>
+          <div class="cg" style="background:radial-gradient(circle,#00e5ff 0%,transparent 70%);"></div>
+          <svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="5.5" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="20" x2="26" y2="10" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="32" x2="26" y2="42" stroke="#00e5ff" stroke-width="2"/><line x1="20" y1="26" x2="10" y2="26" stroke="#00e5ff" stroke-width="2"/><line x1="32" y1="26" x2="42" y2="26" stroke="#00e5ff" stroke-width="2"/><ellipse cx="26" cy="8" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="26" cy="44" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="8" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="44" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/></svg>
+        </div>
+        <div>
+          <div class="chip-num">01</div>
+          <div class="chip-label" data-en="Drone Enters" data-hi="ड्रोन प्रवेश">Drone Enters</div>
+        </div>
+      </div>
+
+      <div class="step-chip" style="--c:#40c4ff;" onclick="selectStep(1,1)" id="chip1-1">
+        <div class="chip-icon">
+          <div class="cr" style="border-color:#40c4ff;"></div>
+          <div class="cg" style="background:radial-gradient(circle,#40c4ff 0%,transparent 70%);"></div>
+          <svg viewBox="0 0 52 52" fill="none"><rect x="4" y="14" width="32" height="24" rx="3.5" stroke="#40c4ff" stroke-width="2"/><circle cx="20" cy="26" r="8" stroke="#40c4ff" stroke-width="1.8"/><circle cx="20" cy="26" r="4" stroke="#40c4ff" stroke-width="1.4"/><circle cx="20" cy="26" r="1.5" fill="#40c4ff"/><rect x="8" y="8" width="10" height="6" rx="2.5" stroke="#40c4ff" stroke-width="1.6"/><path d="M36 18 L48 13 L48 39 L36 34" stroke="#40c4ff" stroke-width="2" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="chip-num">02</div>
+          <div class="chip-label" data-en="Camera Feed" data-hi="कैमरा फीड">Camera Feed</div>
+        </div>
+      </div>
+
+      <div class="step-chip" style="--c:#7c4dff;" onclick="selectStep(1,2)" id="chip1-2">
+        <div class="chip-icon">
+          <div class="cr" style="border-color:#7c4dff;"></div>
+          <div class="cg" style="background:radial-gradient(circle,#7c4dff 0%,transparent 70%);"></div>
+          <svg viewBox="0 0 52 52" fill="none"><rect x="5" y="5" width="42" height="42" rx="4" stroke="#7c4dff" stroke-width="1.8"/><line x1="5" y1="19" x2="47" y2="19" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="5" y1="33" x2="47" y2="33" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="19" y1="5" x2="19" y2="47" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="33" y1="5" x2="33" y2="47" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><rect x="16" y="16" width="20" height="20" rx="1.5" stroke="#7c4dff" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#7c4dff"/><path d="M16 22 L16 16 L22 16" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M30 16 L36 16 L36 22" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M16 30 L16 36 L22 36" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M30 36 L36 36 L36 30" stroke="#7c4dff" stroke-width="1.8" fill="none"/></svg>
+        </div>
+        <div>
+          <div class="chip-num">03</div>
+          <div class="chip-label" data-en="CV Analysis" data-hi="CV विश्लेषण">CV Analysis</div>
+        </div>
+      </div>
+
+      <div class="step-chip" style="--c:#ffb300;" onclick="selectStep(1,3)" id="chip1-3">
+        <div class="chip-icon">
+          <div class="cr" style="border-color:#ffb300;"></div>
+          <div class="cg" style="background:radial-gradient(circle,#ffb300 0%,transparent 70%);"></div>
+          <svg viewBox="0 0 52 52" fill="none"><path d="M26 4 L46 14 L46 30 Q46 44 26 50 Q6 44 6 30 L6 14 Z" stroke="#ffb300" stroke-width="2" fill="none"/><path d="M17 27 L23 33 L36 20" stroke="#ffb300" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="chip-num">04</div>
+          <div class="chip-label" data-en="Classified" data-hi="वर्गीकृत">Classified</div>
+        </div>
+      </div>
+
+      <div class="step-chip" style="--c:#ff3d3d;" onclick="selectStep(1,4)" id="chip1-4">
+        <div class="chip-icon">
+          <div class="cr" style="border-color:#ff3d3d;"></div>
+          <div class="cg" style="background:radial-gradient(circle,#ff3d3d 0%,transparent 70%);"></div>
+          <svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="22" stroke="#ff3d3d" stroke-width="1.6"/><circle cx="26" cy="26" r="11" stroke="#ff3d3d" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#ff3d3d"/><line x1="26" y1="2" x2="26" y2="15" stroke="#ff3d3d" stroke-width="2.2"/><line x1="26" y1="37" x2="26" y2="50" stroke="#ff3d3d" stroke-width="2.2"/><line x1="2" y1="26" x2="15" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><line x1="37" y1="26" x2="50" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><path d="M9 17 L9 9 L17 9" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M35 9 L43 9 L43 17" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M9 35 L9 43 L17 43" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M35 43 L43 43 L43 35" stroke="#ff3d3d" stroke-width="1.8" fill="none"/></svg>
+        </div>
+        <div>
+          <div class="chip-num">05</div>
+          <div class="chip-label" data-en="Reticle Lock" data-hi="Reticle लॉक">Reticle Lock</div>
+        </div>
+      </div>
+
+    </div><!-- /strip -->
+
+    <!-- Detail card -->
+    <div class="step-detail" id="detail1" style="--c:#00e5ff;">
+      <div class="sd-top">
+        <div class="sd-icon-wrap">
+          <div class="shx"></div><div class="sg"></div><div class="sr"></div><div class="sr2"></div>
+          <svg id="dicon1" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="5.5" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="20" x2="26" y2="10" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="32" x2="26" y2="42" stroke="#00e5ff" stroke-width="2"/><line x1="20" y1="26" x2="10" y2="26" stroke="#00e5ff" stroke-width="2"/><line x1="32" y1="26" x2="42" y2="26" stroke="#00e5ff" stroke-width="2"/><ellipse cx="26" cy="8" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="26" cy="44" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="8" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="44" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/></svg>
+        </div>
+        <div class="sd-meta">
+          <div class="sd-num" id="dnum1">01 / 05</div>
+          <div class="sd-title" id="dtitle1" data-en="Drone Enters Airspace" data-hi="ड्रोन हवाई क्षेत्र में प्रवेश">Drone Enters Airspace</div>
+        </div>
+      </div>
+      <div class="sd-desc" id="ddesc1" data-en="A UAV — hostile or unknown — appears within the protected zone. The system begins monitoring the moment any flying object enters the defined boundary." data-hi="एक UAV — शत्रु या अज्ञात — सुरक्षित क्षेत्र में प्रकट होता है। किसी भी उड़ने वाली वस्तु के निर्धारित सीमा में प्रवेश करते ही सिस्टम निगरानी शुरू कर देता है।">
+        A UAV — hostile or unknown — appears within the protected zone. The system begins monitoring the moment any flying object enters the defined boundary.
+      </div>
+      <div class="sd-nav">
+        <button class="sd-nav-btn" id="d1-prev" disabled onclick="stepNav(1,-1)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          <span data-en="PREV" data-hi="पिछला">PREV</span>
+        </button>
+        <span class="sd-progress" id="dprog1">● ○ ○ ○ ○</span>
+        <button class="sd-nav-btn" id="d1-next" onclick="stepNav(1,1)">
+          <span data-en="NEXT" data-hi="अगला">NEXT</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div><!-- /sec1 -->
+
+  <!-- ══════════════ SECTION 2: TRIGGER ══════════════ -->
+  <div class="section" id="sec2">
+    <div class="sec-header">
+      <div class="sec-phase">PHASE 2.2</div>
+      <div class="sec-title" data-en="Trigger Engine" data-hi="ट्रिगर इंजन">Trigger Engine</div>
+      <div class="sec-sub" data-en="How the threat alert reaches the operator — the human always commands the final action" data-hi="खतरे की चेतावनी ऑपरेटर तक कैसे पहुंचती है — अंतिम निर्णय हमेशा मानव का">How the threat alert reaches the operator — the human always commands the final action</div>
+    </div>
+
+    <div class="step-strip" id="strip2">
+
+      <div class="step-chip active" style="--c:#ff3d3d;" onclick="selectStep(2,0)" id="chip2-0">
+        <div class="chip-icon"><div class="cr" style="border-color:#ff3d3d;"></div><div class="cg" style="background:radial-gradient(circle,#ff3d3d 0%,transparent 70%);"></div><svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="22" stroke="#ff3d3d" stroke-width="1.6"/><circle cx="26" cy="26" r="11" stroke="#ff3d3d" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#ff3d3d"/><line x1="26" y1="2" x2="26" y2="15" stroke="#ff3d3d" stroke-width="2.2"/><line x1="26" y1="37" x2="26" y2="50" stroke="#ff3d3d" stroke-width="2.2"/><line x1="2" y1="26" x2="15" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><line x1="37" y1="26" x2="50" y2="26" stroke="#ff3d3d" stroke-width="2.2"/></svg></div>
+        <div><div class="chip-num">01</div><div class="chip-label" data-en="Threat In" data-hi="खतरा आया">Threat In</div></div>
+      </div>
+
+      <div class="step-chip" style="--c:#ff9800;" onclick="selectStep(2,1)" id="chip2-1">
+        <div class="chip-icon"><div class="cr" style="border-color:#ff9800;"></div><div class="cg" style="background:radial-gradient(circle,#ff9800 0%,transparent 70%);"></div><svg viewBox="0 0 52 52" fill="none"><rect x="4" y="36" width="12" height="12" rx="2" fill="#ffeb3b"/><rect x="20" y="26" width="12" height="22" rx="2" fill="#ff9800"/><rect x="36" y="14" width="12" height="34" rx="2" fill="#ff3d3d"/><line x1="2" y1="49" x2="50" y2="49" stroke="#ff9800" stroke-width="1.2"/></svg></div>
+        <div><div class="chip-num">02</div><div class="chip-label" data-en="Severity" data-hi="गंभीरता">Severity</div></div>
+      </div>
+
+      <div class="step-chip" style="--c:#00e676;" onclick="selectStep(2,2)" id="chip2-2">
+        <div class="chip-icon"><div class="cr" style="border-color:#00e676;"></div><div class="cg" style="background:radial-gradient(circle,#00e676 0%,transparent 70%);"></div><svg viewBox="0 0 52 52" fill="none"><path d="M18 44 Q18 26 26 26 Q34 26 34 44" stroke="#00e676" stroke-width="2" fill="none"/><path d="M10 48 Q10 16 26 16 Q42 16 42 48" stroke="#00e676" stroke-width="1.6" fill="none" opacity=".6"/><path d="M4 48 Q4 8 26 8 Q48 8 48 48" stroke="#00e676" stroke-width="1.2" fill="none" stroke-dasharray="3 2" opacity=".3"/><circle cx="26" cy="44" r="3.5" fill="#00e676"/></svg></div>
+        <div><div class="chip-num">03</div><div class="chip-label" data-en="Alert Sent" data-hi="अलर्ट भेजा">Alert Sent</div></div>
+      </div>
+
+      <div class="step-chip" style="--c:#40c4ff;" onclick="selectStep(2,3)" id="chip2-3">
+        <div class="chip-icon"><div class="cr" style="border-color:#40c4ff;"></div><div class="cg" style="background:radial-gradient(circle,#40c4ff 0%,transparent 70%);"></div><svg viewBox="0 0 52 52" fill="none"><rect x="14" y="5" width="24" height="42" rx="4" stroke="#40c4ff" stroke-width="2"/><rect x="18" y="12" width="16" height="22" rx="1.5" stroke="#40c4ff" stroke-width="1.4"/><circle cx="26" cy="41" r="2.5" stroke="#40c4ff" stroke-width="1.4"/><circle cx="34" cy="10" r="6" fill="#ff3d3d"/><text x="31.5" y="14" font-size="9" fill="white" font-family="monospace" font-weight="bold">!</text></svg></div>
+        <div><div class="chip-num">04</div><div class="chip-label" data-en="Notified" data-hi="सूचित">Notified</div></div>
+      </div>
+
+      <div class="step-chip" style="--c:#00e5ff;" onclick="selectStep(2,4)" id="chip2-4">
+        <div class="chip-icon"><div class="cr" style="border-color:#00e5ff;"></div><div class="cg" style="background:radial-gradient(circle,#00e5ff 0%,transparent 70%);"></div><svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="14" r="7" stroke="#00e5ff" stroke-width="2"/><path d="M12 46 Q12 30 26 30 Q40 30 40 46" stroke="#00e5ff" stroke-width="2" fill="none"/><rect x="13" y="32" width="26" height="12" rx="2.5" stroke="#00e5ff" stroke-width="1.6"/><text x="15.5" y="41" font-size="6" fill="#00e5ff" font-family="monospace" font-weight="bold">ACTIVE</text></svg></div>
+        <div><div class="chip-num">05</div><div class="chip-label" data-en="Human Act" data-hi="मानव कार्य">Human Act</div></div>
+      </div>
+
+    </div>
+
+    <!-- Detail card -->
+    <div class="step-detail" id="detail2" style="--c:#ff3d3d;">
+      <div class="sd-top">
+        <div class="sd-icon-wrap">
+          <div class="shx"></div><div class="sg"></div><div class="sr"></div><div class="sr2"></div>
+          <svg id="dicon2" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="22" stroke="#ff3d3d" stroke-width="1.6"/><circle cx="26" cy="26" r="11" stroke="#ff3d3d" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#ff3d3d"/><line x1="26" y1="2" x2="26" y2="15" stroke="#ff3d3d" stroke-width="2.2"/><line x1="26" y1="37" x2="26" y2="50" stroke="#ff3d3d" stroke-width="2.2"/><line x1="2" y1="26" x2="15" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><line x1="37" y1="26" x2="50" y2="26" stroke="#ff3d3d" stroke-width="2.2"/></svg>
+        </div>
+        <div class="sd-meta">
+          <div class="sd-num" id="dnum2">01 / 05</div>
+          <div class="sd-title" id="dtitle2" data-en="Threat Confirmed" data-hi="खतरा पुष्टि">Threat Confirmed</div>
+        </div>
+      </div>
+      <div class="sd-desc" id="ddesc2" data-en="The detection layer passes a confirmed drone event — including coordinates, timestamp, and confidence score — to the trigger engine for immediate processing." data-hi="पहचान परत एक पुष्टि ड्रोन घटना — निर्देशांक, टाइमस्टैम्प और विश्वास स्कोर सहित — तत्काल प्रसंस्करण के लिए ट्रिगर इंजन को भेजती है।">
+        The detection layer passes a confirmed drone event — including coordinates, timestamp, and confidence score — to the trigger engine for immediate processing.
+      </div>
+      <div class="sd-nav">
+        <button class="sd-nav-btn" id="d2-prev" disabled onclick="stepNav(2,-1)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          <span data-en="PREV" data-hi="पिछला">PREV</span>
+        </button>
+        <span class="sd-progress" id="dprog2">● ○ ○ ○ ○</span>
+        <button class="sd-nav-btn" id="d2-next" onclick="stepNav(2,1)">
+          <span data-en="NEXT" data-hi="अगला">NEXT</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Severity -->
+    <div class="sev-header" data-en="THREAT LEVELS" data-hi="खतरे के स्तर">THREAT LEVELS</div>
+    <div class="sev-list">
+      <div class="sev-card" style="--sc:#ffeb3b;"><div class="sev-dot" style="background:#ffeb3b;box-shadow:0 0 8px #ffeb3b,0 0 16px #ffeb3b;animation-delay:0s;"></div><div class="sev-label" style="color:#ffeb3b;" data-en="Yellow" data-hi="पीला">Yellow</div><div class="sev-desc" data-en="Drone detected · Monitoring" data-hi="ड्रोन पहचाना · निगरानी जारी">Drone detected · Monitoring</div></div>
+      <div class="sev-card" style="--sc:#ff9800;"><div class="sev-dot" style="background:#ff9800;box-shadow:0 0 8px #ff9800,0 0 16px #ff9800;animation-delay:.6s;"></div><div class="sev-label" style="color:#ff9800;" data-en="Orange" data-hi="नारंगी">Orange</div><div class="sev-desc" data-en="Approaching · Standby" data-hi="नज़दीक आ रहा है · तैयार रहें">Approaching · Standby</div></div>
+      <div class="sev-card" style="--sc:#ff3d3d;"><div class="sev-dot" style="background:#ff3d3d;box-shadow:0 0 8px #ff3d3d,0 0 16px #ff3d3d;animation-delay:1.2s;"></div><div class="sev-label" style="color:#ff3d3d;" data-en="Red" data-hi="लाल">Red</div><div class="sev-desc" data-en="Imminent threat · Operator action required" data-hi="तत्काल खतरा · कार्रवाई आवश्यक">Imminent threat · Operator action required</div></div>
+    </div>
+
+  </div><!-- /sec2 -->
+
+</div><!-- /page-wrap -->
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const stepData = {
+  1: [
+    { c:'#00e5ff', en_title:'Drone Enters Airspace', hi_title:'ड्रोन हवाई क्षेत्र में प्रवेश',
+      en_desc:'A UAV — hostile or unknown — appears within the protected zone. The system begins monitoring the moment any flying object enters the defined boundary.',
+      hi_desc:'एक UAV — शत्रु या अज्ञात — सुरक्षित क्षेत्र में प्रकट होता है। किसी भी उड़ने वाली वस्तु के निर्धारित सीमा में प्रवेश करते ही सिस्टम निगरानी शुरू कर देता है।',
+      svg:`<circle cx="26" cy="26" r="5.5" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="20" x2="26" y2="10" stroke="#00e5ff" stroke-width="2"/><line x1="26" y1="32" x2="26" y2="42" stroke="#00e5ff" stroke-width="2"/><line x1="20" y1="26" x2="10" y2="26" stroke="#00e5ff" stroke-width="2"/><line x1="32" y1="26" x2="42" y2="26" stroke="#00e5ff" stroke-width="2"/><ellipse cx="26" cy="8" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="26" cy="44" rx="6" ry="3" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="8" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/><ellipse cx="44" cy="26" rx="3" ry="6" stroke="#00e5ff" stroke-width="1.6"/>` },
+    { c:'#40c4ff', en_title:'Camera Captures Feed', hi_title:'कैमरा फीड कैप्चर',
+      en_desc:'A fixed or tracking camera streams live video continuously to the on-device system. No cloud connection required — all processing happens locally, with zero latency.',
+      hi_desc:'स्थिर या ट्रैकिंग कैमरा ऑन-डिवाइस सिस्टम को लगातार लाइव वीडियो स्ट्रीम करता है। कोई क्लाउड कनेक्शन आवश्यक नहीं — सभी प्रसंस्करण स्थानीय रूप से होता है, शून्य विलंबता के साथ।',
+      svg:`<rect x="4" y="14" width="32" height="24" rx="3.5" stroke="#40c4ff" stroke-width="2"/><circle cx="20" cy="26" r="8" stroke="#40c4ff" stroke-width="1.8"/><circle cx="20" cy="26" r="4" stroke="#40c4ff" stroke-width="1.4"/><circle cx="20" cy="26" r="1.5" fill="#40c4ff"/><rect x="8" y="8" width="10" height="6" rx="2.5" stroke="#40c4ff" stroke-width="1.6"/><path d="M36 18 L48 13 L48 39 L36 34" stroke="#40c4ff" stroke-width="2" stroke-linejoin="round"/>` },
+    { c:'#7c4dff', en_title:'System Analyses Frame', hi_title:'सिस्टम फ्रेम विश्लेषण',
+      en_desc:'Computer vision scans every frame in real time, entirely on-device. No cloud dependency, no internet required — the system works deep in remote terrain where connectivity is zero.',
+      hi_desc:'कंप्यूटर विजन पूरी तरह ऑन-डिवाइस, रियल टाइम में हर फ्रेम स्कैन करता है। कोई क्लाउड निर्भरता नहीं, कोई इंटरनेट आवश्यक नहीं — सिस्टम दूरस्थ क्षेत्र में भी काम करता है।',
+      svg:`<rect x="5" y="5" width="42" height="42" rx="4" stroke="#7c4dff" stroke-width="1.8"/><line x1="5" y1="19" x2="47" y2="19" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="5" y1="33" x2="47" y2="33" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="19" y1="5" x2="19" y2="47" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><line x1="33" y1="5" x2="33" y2="47" stroke="#7c4dff" stroke-width=".8" stroke-dasharray="2 2" opacity=".5"/><rect x="16" y="16" width="20" height="20" rx="1.5" stroke="#7c4dff" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#7c4dff"/><path d="M16 22 L16 16 L22 16" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M30 16 L36 16 L36 22" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M16 30 L16 36 L22 36" stroke="#7c4dff" stroke-width="1.8" fill="none"/><path d="M30 36 L36 36 L36 30" stroke="#7c4dff" stroke-width="1.8" fill="none"/>` },
+    { c:'#ffb300', en_title:'Object Classified', hi_title:'वस्तु वर्गीकृत',
+      en_desc:'The system confirms whether the detected object is a hostile drone — distinguishing it from birds, civilian aircraft, and friendly UAVs. Only verified threats proceed to the trigger.',
+      hi_desc:'सिस्टम पुष्टि करता है कि पहचानी गई वस्तु शत्रु ड्रोन है — इसे पक्षियों, नागरिक विमानों और मित्र UAV से अलग करके। केवल सत्यापित खतरे ही ट्रिगर तक जाते हैं।',
+      svg:`<path d="M26 4 L46 14 L46 30 Q46 44 26 50 Q6 44 6 30 L6 14 Z" stroke="#ffb300" stroke-width="2" fill="none"/><path d="M17 27 L23 33 L36 20" stroke="#ffb300" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { c:'#ff3d3d', en_title:'Digital Reticle Locks', hi_title:'Digital Reticle लॉक',
+      en_desc:'A targeting reticle renders directly over the drone on the live camera feed. The operator sees the digital lock in real time — precise, immediate, unambiguous.',
+      hi_desc:'लाइव कैमरा फीड पर सीधे ड्रोन के ऊपर एक टार्गेटिंग reticle दिखता है। ऑपरेटर रियल टाइम में डिजिटल लॉक देखता है — सटीक, तत्काल, स्पष्ट।',
+      svg:`<circle cx="26" cy="26" r="22" stroke="#ff3d3d" stroke-width="1.6"/><circle cx="26" cy="26" r="11" stroke="#ff3d3d" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#ff3d3d"/><line x1="26" y1="2" x2="26" y2="15" stroke="#ff3d3d" stroke-width="2.2"/><line x1="26" y1="37" x2="26" y2="50" stroke="#ff3d3d" stroke-width="2.2"/><line x1="2" y1="26" x2="15" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><line x1="37" y1="26" x2="50" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><path d="M9 17 L9 9 L17 9" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M35 9 L43 9 L43 17" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M9 35 L9 43 L17 43" stroke="#ff3d3d" stroke-width="1.8" fill="none"/><path d="M35 43 L43 43 L43 35" stroke="#ff3d3d" stroke-width="1.8" fill="none"/>` },
+  ],
+  2: [
+    { c:'#ff3d3d', en_title:'Threat Confirmed', hi_title:'खतरा पुष्टि',
+      en_desc:'The detection layer passes a confirmed drone event — including coordinates, timestamp, and confidence score — to the trigger engine for immediate processing.',
+      hi_desc:'पहचान परत एक पुष्टि ड्रोन घटना — निर्देशांक, टाइमस्टैम्प और विश्वास स्कोर सहित — तत्काल प्रसंस्करण के लिए ट्रिगर इंजन को भेजती है।',
+      svg:`<circle cx="26" cy="26" r="22" stroke="#ff3d3d" stroke-width="1.6"/><circle cx="26" cy="26" r="11" stroke="#ff3d3d" stroke-width="2"/><circle cx="26" cy="26" r="3" fill="#ff3d3d"/><line x1="26" y1="2" x2="26" y2="15" stroke="#ff3d3d" stroke-width="2.2"/><line x1="26" y1="37" x2="26" y2="50" stroke="#ff3d3d" stroke-width="2.2"/><line x1="2" y1="26" x2="15" y2="26" stroke="#ff3d3d" stroke-width="2.2"/><line x1="37" y1="26" x2="50" y2="26" stroke="#ff3d3d" stroke-width="2.2"/>` },
+    { c:'#ff9800', en_title:'Severity Assessed', hi_title:'गंभीरता का आकलन',
+      en_desc:'The system automatically assigns a threat level — Yellow (monitoring), Orange (approaching), or Red (imminent) — based on the drone\'s proximity to the protected asset.',
+      hi_desc:'सिस्टम स्वचालित रूप से खतरे का स्तर — पीला (निगरानी), नारंगी (नज़दीक), या लाल (तत्काल) — सुरक्षित संपत्ति से ड्रोन की निकटता के आधार पर निर्धारित करता है।',
+      svg:`<rect x="4" y="36" width="12" height="12" rx="2" fill="#ffeb3b"/><rect x="20" y="26" width="12" height="22" rx="2" fill="#ff9800"/><rect x="36" y="14" width="12" height="34" rx="2" fill="#ff3d3d"/><line x1="2" y1="49" x2="50" y2="49" stroke="#ff9800" stroke-width="1.2"/>` },
+    { c:'#00e676', en_title:'Alert Dispatched', hi_title:'चेतावनी भेजी गई',
+      en_desc:'An encrypted alert is broadcast simultaneously to all connected operator devices — mobile app and vehicle HMI screen — with threat level, drone location, and live feed.',
+      hi_desc:'एक एन्क्रिप्टेड चेतावनी सभी जुड़े ऑपरेटर डिवाइस — मोबाइल ऐप और वाहन HMI स्क्रीन — को एक साथ भेजी जाती है — खतरे के स्तर, ड्रोन स्थिति और लाइव फीड के साथ।',
+      svg:`<path d="M18 44 Q18 26 26 26 Q34 26 34 44" stroke="#00e676" stroke-width="2" fill="none"/><path d="M10 48 Q10 16 26 16 Q42 16 42 48" stroke="#00e676" stroke-width="1.6" fill="none" opacity=".6"/><path d="M4 48 Q4 8 26 8 Q48 8 48 48" stroke="#00e676" stroke-width="1.2" fill="none" stroke-dasharray="3 2" opacity=".3"/><circle cx="26" cy="44" r="3.5" fill="#00e676"/>` },
+    { c:'#40c4ff', en_title:'Operator Notified', hi_title:'ऑपरेटर सूचित',
+      en_desc:'The soldier\'s device receives the real-time alert with full context — threat level colour, drone GPS location, and a thumbnail of the live camera feed with the Digital Reticle visible.',
+      hi_desc:'सैनिक के डिवाइस को पूर्ण संदर्भ के साथ रियल-टाइम चेतावनी मिलती है — खतरे का रंग, ड्रोन GPS स्थान, और Digital Reticle दिखाती लाइव कैमरा फीड की थंबनेल।',
+      svg:`<rect x="14" y="5" width="24" height="42" rx="4" stroke="#40c4ff" stroke-width="2"/><rect x="18" y="12" width="16" height="22" rx="1.5" stroke="#40c4ff" stroke-width="1.4"/><circle cx="26" cy="41" r="2.5" stroke="#40c4ff" stroke-width="1.4"/><circle cx="34" cy="10" r="6" fill="#ff3d3d"/><text x="31.5" y="14" font-size="9" fill="white" font-family="monospace" font-weight="bold">!</text>` },
+    { c:'#00e5ff', en_title:'Human Decides', hi_title:'मानव निर्णय लेता है',
+      en_desc:'The soldier reviews the alert and manually activates ACTIVE MODE with a deliberate confirmation tap. No autonomous firing. No automatic response. The human is always in command of the final action.',
+      hi_desc:'सैनिक चेतावनी की समीक्षा करता है और जानबूझकर पुष्टि टैप के साथ ACTIVE MODE मैन्युअल रूप से सक्रिय करता है। कोई स्वायत्त फायरिंग नहीं। कोई स्वचालित प्रतिक्रिया नहीं। अंतिम कार्रवाई में मानव हमेशा नियंत्रण में रहता है।',
+      svg:`<circle cx="26" cy="14" r="7" stroke="#00e5ff" stroke-width="2"/><path d="M12 46 Q12 30 26 30 Q40 30 40 46" stroke="#00e5ff" stroke-width="2" fill="none"/><rect x="13" y="32" width="26" height="12" rx="2.5" stroke="#00e5ff" stroke-width="1.6"/><text x="15.5" y="41" font-size="6" fill="#00e5ff" font-family="monospace" font-weight="bold">ACTIVE</text>` },
+  ]
+};
+
+const stepIdx = { 1:0, 2:0 };
+const progs = ['● ○ ○ ○ ○','○ ● ○ ○ ○','○ ○ ● ○ ○','○ ○ ○ ● ○','○ ○ ○ ○ ●'];
+let lang = 'en';
+
+// ─── SECTION NAV ────────────────────────────────────────────────────────────
+function showSection(idx) {
+  document.querySelectorAll('.section').forEach((s,i) => s.classList.toggle('active', i===idx));
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i===idx));
+  window.scrollTo(0,0);
+}
+
+// ─── STEP SELECT ────────────────────────────────────────────────────────────
+function selectStep(sec, idx) {
+  stepIdx[sec] = idx;
+  const chips = document.querySelectorAll(`#strip${sec} .step-chip`);
+  chips.forEach((c,i) => {
+    c.classList.toggle('active', i===idx);
+    c.classList.toggle('done', i<idx);
+  });
+  updateDetail(sec, idx);
+  // scroll chip into view
+  const chip = document.getElementById(`chip${sec}-${idx}`);
+  if(chip) chip.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+}
+
+function stepNav(sec, dir) {
+  const total = stepData[sec].length;
+  const next  = Math.max(0, Math.min(stepIdx[sec] + dir, total-1));
+  selectStep(sec, next);
+}
+
+function updateDetail(sec, idx) {
+  const d    = stepData[sec][idx];
+  const total= stepData[sec].length;
+  const det  = document.getElementById(`detail${sec}`);
+  const icon = document.getElementById(`dicon${sec}`);
+  const title= document.getElementById(`dtitle${sec}`);
+  const desc = document.getElementById(`ddesc${sec}`);
+  const num  = document.getElementById(`dnum${sec}`);
+  const prog = document.getElementById(`dprog${sec}`);
+  const prev = document.getElementById(`d${sec}-prev`);
+  const next = document.getElementById(`d${sec}-next`);
+
+  det.style.setProperty('--c', d.c);
+  det.querySelector('.sr').style.borderColor = d.c;
+  det.querySelector('.sr2').style.borderColor = d.c;
+  det.querySelector('.sg').style.background = `radial-gradient(circle,${d.c} 0%,transparent 70%)`;
+  det.querySelector('.shx').style.background = d.c;
+  icon.style.filter = `drop-shadow(0 0 7px ${d.c}) drop-shadow(0 0 18px ${d.c})`;
+  icon.innerHTML = d.svg;
+
+  title.setAttribute('data-en', d.en_title);
+  title.setAttribute('data-hi', d.hi_title);
+  title.textContent = lang==='en' ? d.en_title : d.hi_title;
+
+  desc.setAttribute('data-en', d.en_desc);
+  desc.setAttribute('data-hi', d.hi_desc);
+  desc.textContent = lang==='en' ? d.en_desc : d.hi_desc;
+
+  num.textContent  = String(idx+1).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+  prog.textContent = progs[idx];
+  prev.disabled = idx===0;
+  next.disabled = idx===total-1;
+
+  // re-trigger animation
+  det.style.animation='none';
+  det.offsetHeight;
+  det.style.animation='';
+}
+
+// ─── LANGUAGE ───────────────────────────────────────────────────────────────
+function setLang(l) {
+  lang = l;
+  document.body.classList.toggle('lang-hi', l==='hi');
+  document.querySelectorAll(`[data-${l}]`).forEach(el => {
+    el.textContent = el.getAttribute(`data-${l}`);
+  });
+  document.querySelectorAll('.lb').forEach(b => {
+    b.classList.toggle('active', (l==='en' && b.textContent==='EN') || (l==='hi' && b.textContent==='हि'));
+  });
+  // re-render active step details
+  updateDetail(1, stepIdx[1]);
+  updateDetail(2, stepIdx[2]);
+}
+
+// ─── CURSOR ─────────────────────────────────────────────────────────────────
+const cur = document.getElementById('cursor');
+const dot = document.getElementById('cursorDot');
+if(cur) {
+  document.addEventListener('mousemove', e => {
+    cur.style.left = dot.style.left = e.clientX+'px';
+    cur.style.top  = dot.style.top  = e.clientY+'px';
+  });
+}
+
+// ─── KEYBOARD ───────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  const tabs = document.querySelectorAll('.tab');
+  const active = [...tabs].findIndex(t=>t.classList.contains('active'));
+  if(e.key==='ArrowRight') showSection(Math.min(active+1,2));
+  if(e.key==='ArrowLeft')  showSection(Math.max(active-1,0));
+});
+</script>
+</body>
+</html>
